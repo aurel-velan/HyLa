@@ -20,6 +20,8 @@ import torch.nn.functional as F
 import timeit
 import gc
 import copy
+import platform
+import resource
 from sklearn.metrics import roc_auc_score, average_precision_score
 
 def generate_ckpt(opt, model, path):
@@ -292,6 +294,9 @@ def main():
             model_f, model_c, data['features'][data['idx_test']], data['labels'][data['idx_test']].to(opt.device),
             metric = opt.metric)
         es_epoch = best_state['epoch']
+    import scipy, networkx
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss  # bytes on macOS, KiB on Linux
+    peak_rss_mb = peak / 2**20 if sys.platform == 'darwin' else peak / 2**10
     print('RESULT ' + json.dumps({
         'dataset': opt.dataset, 'tag': opt.tag, 'seed': opt.seed, 'tuned': opt.tuned,
         'use_feats': opt.use_feats, 'he_dim': opt.he_dim, 'hyla_dim': opt.hyla_dim, 'order': opt.order,
@@ -300,7 +305,9 @@ def main():
         'test_final': float(test_acc), 'test_es': float(test_acc_es), 'es_epoch': es_epoch,
         'val_final': float(val_acc), 'val_best': float(val_acc_best), 'train_final': float(train_acc),
         'train_time_s': round(t_train, 2), 'total_time_s': round(timeit.default_timer() - t_process_start, 2),
-        'torch': torch.__version__}), flush=True)
+        'torch': torch.__version__, 'python': platform.python_version(), 'numpy': np.__version__,
+        'scipy': scipy.__version__, 'networkx': networkx.__version__, 'system': platform.system(),
+        'machine': platform.machine(), 'peak_rss_mb': round(peak_rss_mb, 1)}), flush=True)
 
 if __name__ == '__main__':
     main()
